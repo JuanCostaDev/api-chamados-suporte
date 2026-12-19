@@ -1,6 +1,7 @@
 # Exigidos pela atividade
 .venv/
 __pycache__/
+instance/
 
 # Python
 *.py[cod]

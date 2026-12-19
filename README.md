@@ -6,39 +6,57 @@
 
 ## Objetivo
 
-Esta API registra chamados de suporte em memória e oferece o CRUD completo, com cadastro, listagem, consulta, atualização e exclusão. A documentação é gerada com Flasgger em Swagger 2.0 e pode ser testada pela Swagger UI. Os dados somem quando o servidor é reiniciado, o que é esperado nesta etapa.
+Esta é uma API de chamados de suporte feita com Flask, com os dados gravados em SQLite. Cada chamado tem `id`, `titulo`, `descricao`, `solicitante`, `prioridade` e `status`, e a API permite cadastrar, listar, consultar, atualizar e excluir. Os registros ficam no arquivo do banco, então continuam disponíveis depois que a API é reiniciada. A documentação é gerada com Flasgger e pode ser testada pela Swagger UI.
+
+## Requisitos
+
+É preciso ter o Git e o uv instalados. O uv baixa a versão do Python exigida pelo projeto (3.13 ou mais recente) caso ela não esteja na máquina. O SQLite já vem com o Python, então não há nada a instalar para o banco.
 
 ## Instalação das dependências
 
-Com o uv instalado, rode o comando abaixo na pasta do projeto. Ele cria o ambiente virtual `.venv` e instala exatamente as versões registradas no `uv.lock`.
+Clone o repositório e instale as dependências nas versões registradas no `uv.lock`.
 
 ```
+git clone https://github.com/JuanCostaDev/api-chamados-suporte.git
+cd api-chamados-suporte
 uv sync --locked
 ```
 
-## Como executar
+## Como inicializar o banco
 
-Inicie o servidor com o comando abaixo. A API passa a responder em `http://localhost:5000`.
+Rode o comando abaixo uma vez antes de iniciar a API.
+
+```
+uv run flask --app app init-db
+```
+
+Ele cria a pasta `instance/` e a tabela `chamados` a partir do `schema.sql`. O script usa `CREATE TABLE IF NOT EXISTS`, então o comando pode ser repetido sem apagar os registros de um banco que já foi inicializado. Para recomeçar do zero, apague o arquivo `instance/chamados.db` e rode o comando de novo. A pasta `instance/` fica fora do versionamento.
+
+## Como executar
 
 ```
 uv run flask --app app run --host=0.0.0.0 --port=5000
 ```
 
-Evite o modo debug durante os testes. A recarga automática reinicia o servidor e apaga os dados em memória.
+A API passa a responder em `http://localhost:5000`. Evite o modo debug durante os testes, porque a recarga reinicia o servidor.
+
+## Documentação
+
+Com a API em execução, a Swagger UI fica em `http://localhost:5000/apidocs/` e a especificação JSON em `http://localhost:5000/apispec_1.json`.
 
 ## Endpoints
 
 ### GET /
 
-Confirma que a API está no ar. Retorna status `200` e `{"mensagem": "API de chamados em funcionamento"}`.
+Confirma que a API está no ar e retorna status `200`.
 
 ### POST /chamados
 
-Cadastra um chamado. O corpo é um JSON com `titulo`, `descricao`, `solicitante` e `prioridade`. A API gera o `id`, define o `status` como `aberto` e responde com status `201` e o chamado criado.
+Cadastra um chamado. O corpo é um JSON com `titulo`, `descricao`, `solicitante` e `prioridade`. A API gera o `id`, define o `status` como `aberto` e responde com status `201` e o chamado criado. Se algum campo estiver ausente ou vazio, a resposta é `400` com uma mensagem JSON.
 
 ### GET /chamados
 
-Retorna status `200` e um array com todos os chamados. Sem registros, o array vem vazio.
+Retorna status `200` e um array com todos os chamados, que vem vazio quando não há registros.
 
 ### GET /chamados/{id}
 
@@ -46,19 +64,38 @@ Devolve o chamado com o identificador informado e status `200`. Quando ele não 
 
 ### PUT /chamados/{id}
 
-Atualiza um chamado. O corpo é um JSON com `titulo`, `descricao`, `solicitante`, `status` e `prioridade`. O `id` é preservado e a resposta traz o chamado atualizado com status `200`. Para um identificador inexistente, o retorno é `404`.
+Atualiza `titulo`, `descricao`, `solicitante`, `prioridade` e `status`, preservando o `id`. Responde com status `200` e o chamado atualizado. Para um identificador inexistente o retorno é `404`, e para um corpo com campo ausente ou vazio é `400`.
 
 ### DELETE /chamados/{id}
 
-Remove o chamado e responde com status `204`, sem corpo. Para um identificador inexistente, o retorno é `404`.
+Exclui o chamado e responde com status `204`, sem corpo. Para um identificador inexistente o retorno é `404`.
 
-## Documentação
+## Exemplos de JSON
 
-Com o servidor em execução, a Swagger UI fica em `http://localhost:5000/apidocs/` e a especificação JSON em `http://localhost:5000/apispec_1.json`.
+Corpo do cadastro, enviado em `POST /chamados`.
 
-## Exemplo de cadastro
+```json
+{
+  "titulo": "Impressora sem conexão",
+  "descricao": "A impressora do laboratório não aparece na rede.",
+  "solicitante": "Ana",
+  "prioridade": "media"
+}
+```
 
-Requisição.
+Corpo da atualização, enviado em `PUT /chamados/{id}`.
+
+```json
+{
+  "titulo": "Impressora sem conexão",
+  "descricao": "A impressora continua fora da rede após reiniciar o roteador.",
+  "solicitante": "Ana",
+  "status": "em_andamento",
+  "prioridade": "alta"
+}
+```
+
+O mesmo cadastro pelo terminal.
 
 ```
 curl -i -X POST http://localhost:5000/chamados \
@@ -66,19 +103,6 @@ curl -i -X POST http://localhost:5000/chamados \
   -d '{"titulo": "Impressora sem conexão", "descricao": "A impressora do laboratório não aparece na rede.", "solicitante": "Ana", "prioridade": "media"}'
 ```
 
-Resposta com status `201`.
-
-```json
-{
-  "id": 1,
-  "titulo": "Impressora sem conexão",
-  "descricao": "A impressora do laboratório não aparece na rede.",
-  "solicitante": "Ana",
-  "prioridade": "media",
-  "status": "aberto"
-}
-```
-
 ## Testes
 
-O roteiro de testes manuais feito pela Swagger UI e seus resultados estão registrados em `TESTES.md`.
+O roteiro de testes feito pela Swagger UI, incluindo a verificação da persistência após reiniciar a API, está registrado em `TESTES.md`.
